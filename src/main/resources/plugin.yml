@@ -1,0 +1,14 @@
+name: CaptureTheFlag
+version: 1.0.0
+main: ctf.CtfPlugin
+api-version: '1.21'
+permissions:
+  ctf.admin: { default: op }
+commands:
+  set: { permission: ctf.admin, usage: "/set <red|blue> flag [x y z]" }
+  join: { usage: "/join <red|blue>" }
+  split: { permission: ctf.admin, usage: "/split teams" }
+  chooser: { permission: ctf.admin, usage: "/chooser [amount]" }
+  start: { permission: ctf.admin, usage: "/start event" }
+  end: { permission: ctf.admin, usage: "/end event" }
+  capture: { permission: ctf.admin, usage: "/capture flag timer set <amount> <seconds|minutes|hours>" }
