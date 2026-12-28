@@ -14,7 +14,9 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
@@ -39,7 +41,7 @@ public class CtfPlugin extends JavaPlugin implements Listener {
         final Color colour;
         Location block;
         String carrier;
-        int score;
+        int score, hits, lastHit;
         BlockDisplay shell;
         ItemDisplay banner;
         ArmorStand dot;
@@ -367,6 +369,7 @@ public class CtfPlugin extends JavaPlugin implements Listener {
             Flag enemy = other(mine);
             if (enemy.carrier == null && at(p, enemy)) {
                 enemy.carrier = p.getName();
+                enemy.hits = 0;
                 curse(p);
                 Bukkit.broadcastMessage(p.getName() + " took the " + enemy.name() + " flag!");
             }
@@ -514,6 +517,36 @@ public class CtfPlugin extends JavaPlugin implements Listener {
         if (e.getPlayer().getGameMode() != GameMode.CREATIVE) {
             e.getBlock().getWorld().dropItemNaturally(e.getBlock().getLocation(), chooserItem());
         }
+    }
+
+    // Five enemy hits knock the flag off its carrier.
+    @EventHandler(ignoreCancelled = true)
+    public void onHit(EntityDamageByEntityEvent e) {
+        if (!running || !(e.getEntity() instanceof Player victim) || e.getFinalDamage() <= 0) return;
+        Object source = e.getDamager();
+        if (source instanceof Projectile shot) source = shot.getShooter();
+        if (!(source instanceof Player attacker)) return;
+        Flag mine = teams.get(victim.getName());
+        Flag theirs = teams.get(attacker.getName());
+        if (mine == null || theirs == null || mine == theirs) return;
+        Flag held = other(mine);
+        if (!victim.getName().equals(held.carrier)) return;
+        e.setDamage(0.01); // keeps knockback without killing before the fifth hit
+        if (clock - held.lastHit < 10) return;
+        held.lastHit = clock;
+        if (++held.hits < 5) {
+            attacker.sendActionBar(net.kyori.adventure.text.Component.text("Hit " + held.hits + "/5"));
+            return;
+        }
+        Bukkit.broadcastMessage("The " + held.name() + " flag has been knocked back to base!");
+        sendHome(held);
+    }
+
+    @EventHandler
+    public void onRespawn(PlayerRespawnEvent e) {
+        Flag mine = teams.get(e.getPlayer().getName());
+        if (!running || mine == null || mine.block == null) return;
+        e.setRespawnLocation(mine.block.clone().add(0.5, 1, 0.5));
     }
 
     @EventHandler
