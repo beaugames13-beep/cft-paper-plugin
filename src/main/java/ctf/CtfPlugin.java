@@ -109,11 +109,24 @@ public class CtfPlugin extends JavaPlugin implements Listener {
                         return say(sender, "Coordinates must be whole numbers");
                     }
                 }
+                clearButton(f);
                 remove(f);
                 f.block = at;
                 spawn(f);
                 save();
                 return say(sender, f.name() + " flag set at " + at.getBlockX() + " " + at.getBlockY() + " " + at.getBlockZ());
+            }
+            case "remove" -> {
+                if (!first.equals("flags")) return false;
+                if (running) return say(sender, "Run /end event first");
+                deleteFlag(red);
+                deleteFlag(blue);
+                return say(sender, "Both flags removed");
+            }
+            case "flags" -> {
+                if (p == null) return say(sender, "Run this in game");
+                p.getInventory().addItem(flagItem(red), flagItem(blue));
+                return true;
             }
             case "join" -> {
                 if (p == null || f == null) return false;
@@ -482,6 +495,65 @@ public class CtfPlugin extends JavaPlugin implements Listener {
         p.getInventory().addItem(item).values().forEach(rest -> p.getWorld().dropItem(p.getLocation(), rest));
     }
 
+    private Material buttonType(Flag f) {
+        return f == red ? Material.CRIMSON_BUTTON : Material.WARPED_BUTTON;
+    }
+
+    private ItemStack flagItem(Flag f) {
+        ItemStack item = new ItemStack(buttonType(f));
+        ItemMeta meta = item.getItemMeta();
+        meta.setDisplayName(f.chat + (f == red ? "Red" : "Blue") + " Flag");
+        meta.getPersistentDataContainer().set(new NamespacedKey(this, "flag_item"), PersistentDataType.STRING, f.id);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    // The button sits on top of the flag block.
+    private Block button(Flag f) {
+        if (f.block == null) return null;
+        Block b = f.block.getBlock().getRelative(0, 1, 0);
+        return b.getType() == buttonType(f) ? b : null;
+    }
+
+    private void clearButton(Flag f) {
+        Block b = button(f);
+        if (b != null) b.setType(Material.AIR);
+    }
+
+    private void deleteFlag(Flag f) {
+        clearButton(f);
+        remove(f);
+        f.block = null;
+        f.shell = null;
+        f.banner = null;
+        f.dot = null;
+        getConfig().set("flags." + f.id, null);
+        saveConfig();
+    }
+
+    @EventHandler
+    public void onBlockExplode(org.bukkit.event.block.BlockExplodeEvent e) {
+        e.blockList().removeIf(this::isFlagBlock);
+    }
+
+    @EventHandler
+    public void onEntityExplode(org.bukkit.event.entity.EntityExplodeEvent e) {
+        e.blockList().removeIf(this::isFlagBlock);
+    }
+
+    @EventHandler
+    public void onFlow(org.bukkit.event.block.BlockFromToEvent e) {
+        if (isFlagBlock(e.getToBlock())) e.setCancelled(true);
+    }
+
+    private boolean isFlagBlock(Block b) {
+        for (Flag f : List.of(red, blue)) {
+            Block top = button(f);
+            if (top != null && (b.equals(top) || b.equals(f.block.getBlock()))) return true;
+        }
+        return false;
+    }
+
     private ItemStack chooserItem() {
         ItemStack item = new ItemStack(Material.SEA_LANTERN);
         ItemMeta meta = item.getItemMeta();
@@ -502,6 +574,24 @@ public class CtfPlugin extends JavaPlugin implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void onPlace(BlockPlaceEvent e) {
         ItemStack item = e.getItemInHand();
+        String id = item.hasItemMeta() ? item.getItemMeta().getPersistentDataContainer()
+                .get(new NamespacedKey(this, "flag_item"), PersistentDataType.STRING) : null;
+        if (id != null) {
+            Flag f = id.equals("red") ? red : blue;
+            Block ground = e.getBlock().getRelative(0, -1, 0);
+            if (!e.getPlayer().isOp() || running || !e.getBlockAgainst().equals(ground)) {
+                e.setCancelled(true);
+                e.getPlayer().sendMessage("Ops can place flags on top of a block while no game is running");
+                return;
+            }
+            clearButton(f);
+            remove(f);
+            f.block = ground.getLocation();
+            spawn(f);
+            save();
+            e.getPlayer().sendMessage(f.name() + " flag placed");
+            return;
+        }
         if (item.hasItemMeta() && item.getItemMeta().getPersistentDataContainer().has(chooserKey, PersistentDataType.BYTE)) {
             choosers.add(key(e.getBlock()));
             save();
@@ -510,6 +600,20 @@ public class CtfPlugin extends JavaPlugin implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onBreak(BlockBreakEvent e) {
+        if (isFlagBlock(e.getBlock())) {
+            Flag f = e.getBlock().equals(button(red)) || (red.block != null && e.getBlock().equals(red.block.getBlock())) ? red : blue;
+            if (!e.getPlayer().isOp() || running || !e.getBlock().equals(button(f))) {
+                e.setCancelled(true);
+                e.getPlayer().sendMessage("Only ops can remove a flag: break its button while no game is running");
+                return;
+            }
+            e.setDropItems(false);
+            if (e.getPlayer().getGameMode() != GameMode.CREATIVE) {
+                e.getBlock().getWorld().dropItemNaturally(e.getBlock().getLocation(), flagItem(f));
+            }
+            deleteFlag(f);
+            return;
+        }
         if (!isChooser(e.getBlock())) return;
         choosers.remove(key(e.getBlock()));
         save();
