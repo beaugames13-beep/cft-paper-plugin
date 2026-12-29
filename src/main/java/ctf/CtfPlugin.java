@@ -80,9 +80,50 @@ public class CtfPlugin extends JavaPlugin implements Listener {
             f.block = new Location(w, Integer.parseInt(a[1]), Integer.parseInt(a[2]), Integer.parseInt(a[3]));
             spawn(f);
         }
+        if (!getConfig().contains("auto-update", true)) {
+            getConfig().set("auto-update", false);
+            saveConfig();
+        }
+        if (getConfig().getBoolean("auto-update")) {
+            Bukkit.getScheduler().runTaskAsynchronously(this, this::checkForUpdate);
+        }
         getServer().getPluginManager().registerEvents(this, this);
         getServer().getPluginManager().registerEvents(new CreativeMenu(this), this);
         Bukkit.getScheduler().runTaskTimer(this, this::tick, 1L, 1L);
+    }
+
+    // Downloads a newer GitHub release into the update folder. It installs on the next restart.
+    private void checkForUpdate() {
+        try {
+            var client = java.net.http.HttpClient.newBuilder()
+                    .followRedirects(java.net.http.HttpClient.Redirect.NORMAL)
+                    .connectTimeout(java.time.Duration.ofSeconds(10)).build();
+            var api = java.net.URI.create("https://api.github.com/repos/beaugames13-beep/cft-paper-plugin/releases/latest");
+            var reply = client.send(java.net.http.HttpRequest.newBuilder(api).build(),
+                    java.net.http.HttpResponse.BodyHandlers.ofString());
+            if (reply.statusCode() != 200) return;
+            var tag = java.util.regex.Pattern.compile("\"tag_name\"\\s*:\\s*\"build-(\\d+)\"").matcher(reply.body());
+            var link = java.util.regex.Pattern.compile("\"browser_download_url\"\\s*:\\s*\"([^\"]+\\.jar)\"").matcher(reply.body());
+            if (!tag.find() || !link.find()) return;
+            int latest = Integer.parseInt(tag.group(1));
+            String own = getDescription().getVersion();
+            if (own.matches("\\d+") && Integer.parseInt(own) >= latest) return;
+
+            var folder = getServer().getUpdateFolderFile().toPath();
+            java.nio.file.Files.createDirectories(folder);
+            var part = folder.resolve(getFile().getName() + ".part");
+            var download = client.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(link.group(1))).build(),
+                    java.net.http.HttpResponse.BodyHandlers.ofFile(part));
+            if (download.statusCode() != 200) {
+                java.nio.file.Files.deleteIfExists(part);
+                return;
+            }
+            java.nio.file.Files.move(part, folder.resolve(getFile().getName()),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            getLogger().info("Downloaded build " + latest + ". It will install on the next restart.");
+        } catch (Exception e) {
+            getLogger().warning("Update check failed: " + e.getMessage());
+        }
     }
 
     @Override
