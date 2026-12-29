@@ -8,6 +8,7 @@ commands:
   set: { permission: ctf.admin, usage: "/set <red|blue> flag [x y z]" }
   remove: { permission: ctf.admin, usage: "/remove flags" }
   flags: { permission: ctf.admin, usage: "/flags" }
+  menuaccess: { permission: ctf.admin, usage: "/menuaccess <add|remove|list> [player]" }
   join: { usage: "/join <red|blue>" }
   split: { permission: ctf.admin, usage: "/split teams" }
   chooser: { permission: ctf.admin, usage: "/chooser [amount]" }

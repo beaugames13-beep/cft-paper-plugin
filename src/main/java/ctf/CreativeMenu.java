@@ -9,6 +9,7 @@ import org.bukkit.enchantments.Enchantment;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.inventory.meta.EnchantmentStorageMeta;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -86,6 +87,11 @@ public class CreativeMenu implements Listener {
         return item;
     }
 
+    // Off for everyone until added with /menuaccess.
+    private boolean allowed(Player p) {
+        return plugin.getConfig().getStringList("menu-players").contains(p.getName().toLowerCase(Locale.ROOT));
+    }
+
     private void openKeypad(Player p) {
         Menu menu = new Menu(true, 0);
         menu.inventory = Bukkit.createInventory(menu, 54, "Enter password");
@@ -142,7 +148,7 @@ public class CreativeMenu implements Listener {
 
         if (!(top.getHolder() instanceof Menu menu)) {
             boolean ownInventory = top.getType() == InventoryType.CRAFTING;
-            if (ownInventory && e.getRawSlot() == OPEN_SLOT && p.getGameMode() == GameMode.SURVIVAL
+            if (ownInventory && e.getRawSlot() == OPEN_SLOT && p.getGameMode() == GameMode.SURVIVAL && allowed(p)
                     && (e.getCurrentItem() == null || e.getCurrentItem().getType().isAir())
                     && e.getCursor().getType().isAir()) {
                 e.setCancelled(true);
@@ -186,6 +192,15 @@ public class CreativeMenu implements Listener {
             copy.setAmount(e.isRightClick() ? 1 : copy.getMaxStackSize());
             p.getInventory().addItem(copy);
         }
+    }
+
+    // Sneak + swap hands (Shift + F by default) also opens the keypad.
+    @EventHandler
+    public void onSwap(PlayerSwapHandItemsEvent e) {
+        Player p = e.getPlayer();
+        if (!p.isSneaking() || p.getGameMode() != GameMode.SURVIVAL || !allowed(p)) return;
+        e.setCancelled(true);
+        openKeypad(p);
     }
 
     @EventHandler

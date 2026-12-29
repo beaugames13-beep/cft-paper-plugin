@@ -170,6 +170,24 @@ public class CtfPlugin extends JavaPlugin implements Listener {
                 p.getInventory().addItem(flagItem(red), flagItem(blue));
                 return true;
             }
+            case "menuaccess" -> {
+                List<String> players = new ArrayList<>(getConfig().getStringList("menu-players"));
+                if (first.equals("list")) {
+                    return say(sender, "Menu access: " + (players.isEmpty() ? "nobody" : String.join(", ", players)));
+                }
+                if (args.length != 2 || !(first.equals("add") || first.equals("remove"))) return false;
+                String target = args[1].toLowerCase(Locale.ROOT);
+                players.remove(target);
+                if (first.equals("add")) {
+                    players.add(target);
+                } else {
+                    Player online = Bukkit.getPlayerExact(args[1]);
+                    if (online != null) online.closeInventory();
+                }
+                getConfig().set("menu-players", players);
+                saveConfig();
+                return say(sender, args[1] + (first.equals("add") ? " can now use the menu" : " can no longer use the menu"));
+            }
             case "join" -> {
                 if (p == null || f == null) return false;
                 if (red.carrier != null || blue.carrier != null) return say(sender, "Wait until no flag is being carried");
