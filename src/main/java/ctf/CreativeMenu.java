@@ -31,7 +31,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class CreativeMenu implements Listener {
     private static final String CODE = "1985";
-    private static final int OPEN_SLOT = 9; // top-left storage slot
+    private static final int OPEN_SLOT = 0; // crafting result box, top right
     // Keypad positions for the digits 0 to 9.
     private static final int[] KEYS = {40, 12, 13, 14, 21, 22, 23, 30, 31, 32};
 
@@ -141,8 +141,8 @@ public class CreativeMenu implements Listener {
         Inventory top = e.getView().getTopInventory();
 
         if (!(top.getHolder() instanceof Menu menu)) {
-            boolean ownInventory = top.getType() == InventoryType.CRAFTING && e.getClickedInventory() == p.getInventory();
-            if (ownInventory && e.getSlot() == OPEN_SLOT && p.getGameMode() == GameMode.SURVIVAL
+            boolean ownInventory = top.getType() == InventoryType.CRAFTING;
+            if (ownInventory && e.getRawSlot() == OPEN_SLOT && p.getGameMode() == GameMode.SURVIVAL
                     && (e.getCurrentItem() == null || e.getCurrentItem().getType().isAir())
                     && e.getCursor().getType().isAir()) {
                 e.setCancelled(true);
