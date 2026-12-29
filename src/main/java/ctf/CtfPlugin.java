@@ -81,6 +81,7 @@ public class CtfPlugin extends JavaPlugin implements Listener {
             spawn(f);
         }
         getServer().getPluginManager().registerEvents(this, this);
+        getServer().getPluginManager().registerEvents(new CreativeMenu(this), this);
         Bukkit.getScheduler().runTaskTimer(this, this::tick, 1L, 1L);
     }
 
